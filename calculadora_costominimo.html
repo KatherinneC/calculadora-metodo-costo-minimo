@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Calculadora Costo Mínimo (Asignación)</title>
+<style>
+  body{font-family:Arial;margin:20px;max-width:900px}
+  label{font-weight:600}
+  table{border-collapse:collapse;margin-top:8px}
+  td,th{border:1px solid #ccc;padding:6px;text-align:center}
+  input[type=number]{width:80px;padding:4px}
+  .btn{padding:8px 12px;margin:6px;cursor:pointer}
+  .output{background:#f7f7f7;padding:10px;border:1px solid #ddd;margin-top:10px;white-space:pre-wrap}
+  .small{font-size:0.9em;color:#555}
+</style>
+</head>
+<body>
+  <h2>Calculadora Costo Mínimo (Problema de Asignación)</h2>
+
+  <div>
+    <label for="size">Tamaño (n x n):</label>
+    <input id="size" type="number" value="4" min="2" max="8" />
+    <button class="btn" id="gen">Generar</button>
+    <button class="btn" id="example">Ejemplo</button>
+    <button class="btn" id="solve">Calcular costo mínimo</button>
+    <span class="small">Máx recomendado: 8 (evita -- combinaciones crecientes)</span>
+  </div>
+
+  <form id="matrixForm"></form>
+
+  <div class="output" id="result">Resultados aparecerán aquí.</div>
+
+<script>
+(function(){
+  const genBtn = document.getElementById('gen');
+  const exBtn = document.getElementById('example');
+  const solveBtn = document.getElementById('solve');
+  const sizeEl = document.getElementById('size');
+  const form = document.getElementById('matrixForm');
+  const res = document.getElementById('result');
+
+  function generate(){
+    const n = Math.max(2, Math.min(8, parseInt(sizeEl.value)||4));
+    sizeEl.value = n;
+    let html = '<table><tbody>';
+    for(let i=0;i<n;i++){
+      html += '<tr>';
+      for(let j=0;j<n;j++){
+        html += `<td><input type="number" id="c-${i}-${j}" value="0" /></td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    form.innerHTML = html;
+    res.textContent = 'Matriz creada. Introduce los costos y pulsa "Calcular costo mínimo".';
+  }
+
+  function fillExample(){
+    sizeEl.value = 4;
+    generate();
+    const ex = [
+      [90,75,75,80],
+      [35,85,55,65],
+      [125,95,90,105],
+      [45,110,95,115]
+    ];
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+      document.getElementById(`c-${i}-${j}`).value = ex[i][j];
+    }
+    res.textContent = 'Ejemplo cargado (4x4).';
+  }
+
+  // Obtener matriz desde inputs
+  function readMatrix(){
+    const n = parseInt(sizeEl.value);
+    const M = [];
+    for(let i=0;i<n;i++){
+      const row=[];
+      for(let j=0;j<n;j++){
+        const el = document.getElementById(`c-${i}-${j}`);
+        const v = el ? parseFloat(el.value) : NaN;
+        if (isNaN(v)) return null;
+        row.push(v);
+      }
+      M.push(row);
+    }
+    return M;
+  }
+
+  // Generar permutaciones de columnas (algoritmo de Heap)
+  function permutations(n){
+    const a = Array.from({length:n}, (_,i)=>i);
+    const res = [];
+    const c = Array(n).fill(0);
+    res.push(a.slice());
+    let i = 0;
+    while(i < n){
+      if (c[i] < i){
+        const k = i % 2 === 0 ? 0 : c[i];
+        [a[i], a[k]] = [a[k], a[i]];
+        res.push(a.slice());
+        c[i]++;
+        i = 0;
+      } else {
+        c[i] = 0;
+        i++;
+      }
+    }
+    return res;
+  }
+
+  // Fuerza bruta: comprobar todas las asignaciones (válido para n<=8)
+  function solveBruteForce(M){
+    const n = M.length;
+    const perms = permutations(n);
+    let best = {cost: Infinity, assign: null};
+    for(const p of perms){
+      let s = 0;
+      for(let i=0;i<n;i++) s += M[i][p[i]];
+      if (s < best.cost){
+        best.cost = s;
+        best.assign = p.slice();
+      }
+    }
+    return best;
+  }
+
+  genBtn.addEventListener('click', (e)=>{ e.preventDefault(); generate(); });
+  exBtn.addEventListener('click', (e)=>{ e.preventDefault(); fillExample(); });
+  solveBtn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    const n = parseInt(sizeEl.value);
+    if (n > 8){
+      res.textContent = 'Tamaño muy grande para búsqueda exhaustiva. Usa n ≤ 8 o pide versión con algoritmo húngaro.';
+      return;
+    }
+    const M = readMatrix();
+    if (!M){ res.textContent = 'Error: todos los valores deben ser numéricos.'; return; }
+    res.textContent = 'Calculando...';
+    // Ejecutar en pequeño delay para actualizar UI
+    setTimeout(()=>{
+      const sol = solveBruteForce(M);
+      if (!sol.assign) { res.textContent = 'No se encontró solución.'; return; }
+      let out = 'Asignaciones (fila → columna) y costos:\n';
+      for(let i=0;i<n;i++){
+        out += `Fila ${i+1} → Col ${sol.assign[i]+1}  (Costo: ${M[i][sol.assign[i]]})\n`;
+      }
+      out += `\nCosto total mínimo: ${sol.cost}`;
+      res.textContent = out;
+    },50);
+  });
+
+  // inicializar
+  generate();
+})();
+</script>
+</body>
+</html>
